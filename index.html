@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SERCH - Open Search Project</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #fff; }
+        .naver-border { border: 2px solid #03C75A; }
+        .naver-green { color: #03C75A; }
+        .result-item { border-bottom: 1px solid #f2f2f2; padding: 15px 5px; }
+        .result-item:hover { background-color: #fcfcfc; }
+    </style>
+</head>
+<body class="flex flex-col items-center pt-24 pb-20">
+
+    <div class="mb-10 text-center">
+        <h1 class="text-6xl font-black tracking-tighter naver-green select-none cursor-pointer" onclick="location.reload()">SERCH</h1>
+        <p class="text-gray-400 text-xs mt-2 tracking-[0.3em] uppercase">No Server • Pure Search</p>
+    </div>
+
+    <div class="w-full max-w-[720px] px-4">
+        <form id="search-form" class="relative flex items-center naver-border rounded-full shadow-sm focus-within:shadow-md transition-all">
+            <input type="text" id="search-input"
+                   class="w-full py-4 pl-8 pr-16 text-xl outline-none font-bold text-gray-800 rounded-full"
+                   placeholder="검색어나 !Bang을 입력하세요 (예: !yt 뉴진스)" autocomplete="off" autofocus>
+            <button type="submit" class="absolute right-0 px-6 group">
+                <svg class="w-7 h-7 naver-green group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+                    <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+            </button>
+        </form>
+        
+        <div class="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-gray-500">
+            <span class="cursor-pointer" onclick="fillInput('!g ')"><strong class="naver-green">!g</strong> 구글</span>
+            <span class="cursor-pointer" onclick="fillInput('!yt ')"><strong class="naver-green">!yt</strong> 유튜브</span>
+            <span class="cursor-pointer" onclick="fillInput('!n ')"><strong class="naver-green">!n</strong> 네이버</span>
+            <span class="cursor-pointer" onclick="fillInput('!w ')"><strong class="naver-green">!w</strong> 위키</span>
+            <span class="cursor-pointer" onclick="fillInput('!gh ')"><strong class="naver-green">!gh</strong> 깃허브</span>
+        </div>
+    </div>
+
+    <div id="results-area" class="w-full max-w-[720px] px-4 mt-12 hidden">
+        <div id="results-list" class="space-y-2">
+            </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('search-form');
+        const input = document.getElementById('search-input');
+        const resultsArea = document.getElementById('results-area');
+        const resultsList = document.getElementById('results-list');
+
+        // !Bang 사전
+        const bangs = {
+            '!g': 'https://www.google.com/search?q=',
+            '!yt': 'https://www.youtube.com/results?search_query=',
+            '!n': 'https://search.naver.com/search.naver?query=',
+            '!w': 'https://ko.wikipedia.org/wiki/',
+            '!gh': 'https://github.com/search?q=',
+            '!map': 'https://www.google.com/maps/search/',
+            '!i': 'https://www.google.com/search?tbm=isch&q='
+        };
+
+        function fillInput(val) {
+            input.value = val;
+            input.focus();
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullQuery = input.value.trim();
+            if (!fullQuery) return;
+
+            const firstWord = fullQuery.split(' ')[0];
+            
+            // 1. !Bang 리다이렉트 (서버 없이 즉시 이동)
+            if (bangs[firstWord]) {
+                const term = fullQuery.slice(firstWord.length).trim();
+                window.location.href = bangs[firstWord] + encodeURIComponent(term);
+                return;
+            }
+
+            // 2. 일반 검색 (Wikipedia API 활용 - 서버 없이 호출 가능)
+            searchWiki(fullQuery);
+        });
+
+        async function searchWiki(query) {
+            resultsList.innerHTML = '<p class="text-center text-gray-400">전 세계 지식을 불러오는 중...</p>';
+            resultsArea.classList.remove('hidden');
+
+            try {
+                const url = `https://ko.wikipedia.org/w/api.php?action=query&list=search&prop=info&inprop=url&utf8=&format=json&origin=*&srlimit=10&srsearch=${encodeURIComponent(query)}`;
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                let html = '';
+                if (data.query.search.length > 0) {
+                    data.query.search.forEach(result => {
+                        html += `
+                            <div class="result-item">
+                                <a href="https://ko.wikipedia.org/wiki/${result.title}" target="_blank" class="text-xl font-bold text-blue-600 hover:underline decoration-2 leading-tight">
+                                    ${result.title}
+                                </a>
+                                <p class="text-gray-600 text-sm mt-2 leading-relaxed">${result.snippet}...</p>
+                                <span class="text-xs text-gray-400 mt-1 block">Wikipedia Project</span>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html = '<div class="text-center py-10">결과가 없습니다. !g 를 붙여 구글에서 찾아보세요!</div>';
+                }
+                resultsList.innerHTML = html;
+            } catch (err) {
+                resultsList.innerHTML = '<div class="text-center py-10 text-red-400">데이터를 가져오지 못했습니다.</div>';
+            }
+        }
+    </script>
+</body>
+</html>
